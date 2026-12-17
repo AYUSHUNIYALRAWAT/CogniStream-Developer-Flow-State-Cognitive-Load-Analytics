@@ -4,6 +4,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import streamlit as st
+from scipy.stats import friedmanchisquare
 
 st.set_page_config(page_title="CogniStream | EEG Study Explorer", page_icon="🧠", layout="wide")
 
@@ -133,6 +134,60 @@ with right:
         display[["Band", "Activity", "Mean power (dB)", "SD (dB)", "Rows"]].round(2),
         hide_index=True,
         use_container_width=True,
+    )
+
+st.subheader("Exploratory Friedman test")
+st.caption(
+    "Tests whether spectral power differs across the selected activities for each band, "
+    "using participants with complete observations. P-values are unadjusted across bands."
+)
+
+if len(activities) < 3:
+    st.info("Select at least three activities to calculate the Friedman test.")
+else:
+    test_rows = []
+    for band in [b for b in BAND_ORDER if b in bands]:
+        band_data = filtered[filtered["Wave"] == band]
+        pivot = band_data.pivot_table(
+            index="Participante", columns="Atividade", values=region, aggfunc="mean"
+        ).reindex(columns=activities)
+        pivot = pivot.dropna()
+        n = len(pivot)
+        k = len(activities)
+        if n < 2:
+            test_rows.append({
+                "Band": f"{band} ({BAND_RANGES.get(band, '')})",
+                "Participants": n,
+                "χ²": np.nan,
+                "p-value": np.nan,
+                "Kendall's W": np.nan,
+                "Result": "Insufficient complete participants",
+            })
+            continue
+        statistic, p_value = friedmanchisquare(*(pivot[activity] for activity in activities))
+        kendall_w = statistic / (n * (k - 1))
+        result = "No significant difference" if p_value >= 0.05 else "Nominal p < 0.05"
+        test_rows.append({
+            "Band": f"{band} ({BAND_RANGES.get(band, '')})",
+            "Participants": n,
+            "χ²": statistic,
+            "p-value": p_value,
+            "Kendall's W": kendall_w,
+            "Result": result,
+        })
+    if test_rows:
+        test_table = pd.DataFrame(test_rows)
+        st.dataframe(
+            test_table.style.format(
+                {"χ²": "{:.3f}", "p-value": "{:.4f}", "Kendall's W": "{:.3f}"},
+                na_rep="—",
+            ),
+            hide_index=True,
+            use_container_width=True,
+        )
+    st.caption(
+        "A non-significant result does not show that activities are equivalent. "
+        "With this study's small sample, interpret p-values and effect sizes cautiously."
     )
 
 st.caption(
