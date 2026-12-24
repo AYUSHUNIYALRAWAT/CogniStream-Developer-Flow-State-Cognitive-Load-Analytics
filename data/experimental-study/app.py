@@ -10,14 +10,14 @@ st.set_page_config(page_title="CogniStream | EEG Explorer", page_icon="🧠", la
 
 st.markdown("""
 <style>
-.stApp { background: #17191a; color: #edf0ed; }
+.stApp { background: #101720; color: #edf0ed; }
 [data-testid="stMainBlockContainer"] { padding-top: 2.2rem; max-width: 1500px; }
-[data-testid="stSidebar"] { background: #202422; border-right: 1px solid #39433d; }
+[data-testid="stSidebar"] { background: #151e29; border-right: 1px solid #39433d; }
 [data-testid="stSidebar"] h2 { color: #b7dfbf; }
 .cogni-hero {
     position: relative; overflow: hidden; padding: 26px 30px;
     border: 1px solid #35473b; border-left: 4px solid #348251;
-    background: linear-gradient(115deg, #233128 0%, #202422 55%, #2c2025 100%);
+    background: linear-gradient(115deg, #182820 0%, #141d20 55%, #271a22 100%);
     border-radius: 16px; margin-bottom: 22px;
 }
 .cogni-hero .eyebrow { color: #95cba4; font-size: 0.72rem; font-weight: 700;
@@ -26,7 +26,7 @@ st.markdown("""
     line-height: 1.2; letter-spacing: -0.045em; }
 .cogni-hero p { color: #bac9bd; margin: 8px 0 0; font-size: 0.98rem; }
 [data-testid="stMetric"] {
-    background: linear-gradient(145deg, #252d27, #202422);
+    background: linear-gradient(145deg, #252d27, #151e29);
     border: 1px solid #35473b; border-top: 3px solid #348251;
     border-radius: 13px; padding: 16px 18px;
     box-shadow: 0 5px 16px #00000022;
@@ -49,9 +49,30 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
+st.markdown("""
+<style>
+[data-testid="stSidebar"] { background: #0c1119; border-right: 1px solid #263343; }
+[data-testid="stSidebar"] h3 { color: #8dbbff; }
+.research-panel { background: #151e29; border: 1px solid #293645; border-radius: 16px;
+    padding: 24px; min-height: 280px; }
+.panel-label { color: #95b2cb; font-size: 0.76rem; font-weight: 700; letter-spacing: .15em; }
+.gauge-content { display: flex; align-items: center; gap: 28px; flex-wrap: wrap; padding-top: 20px; }
+.coverage-ring { width: 170px; height: 170px; border-radius: 50%; padding: 13px;
+    background: conic-gradient(#29c4a0 var(--coverage), #293645 0); flex-shrink: 0; }
+.ring-inner { width: 100%; height: 100%; border-radius: 50%; background: #151e29;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.ring-inner strong { font-size: 2.6rem; line-height: 1.2; color: #f1f6fa; }
+.ring-inner small { color: #40d4b4; font-weight: 700; font-size: .65rem; letter-spacing: .08em; }
+.gauge-content h2 { color: #edf4fa; margin: 0; }
+.gauge-content p { color: #a5b5c6; max-width: 340px; }
+.study-badge { display: inline-block; border: 1px solid #276755; color: #45d6ae;
+    background: #13342b; border-radius: 20px; padding: 5px 11px; font-size: .7rem; font-weight: 700; }
+</style>
+""", unsafe_allow_html=True)
+
 def style_figure(fig):
     fig.update_layout(
-        template="plotly_dark", paper_bgcolor="#17191a", plot_bgcolor="#202422",
+        template="plotly_dark", paper_bgcolor="#101720", plot_bgcolor="#151e29",
         font=dict(color="#edf0ed"), colorway=["#48a569", "#df3658", "#85c994",
         "#f1778d", "#2e7548", "#a31f3a", "#a8b8ad", "#d49caa"],
     )
@@ -90,6 +111,10 @@ st.markdown("""
 </div>
 """, unsafe_allow_html=True)
 
+st.sidebar.markdown("### ◈ CogniStream")
+st.sidebar.caption("EEG RESEARCH WORKSPACE")
+page = st.sidebar.radio("Navigation", ["Dashboard", "Participant profiles", "Statistics", "Research results", "Data"])
+st.sidebar.divider()
 st.sidebar.header("Study filters")
 with st.sidebar.expander("Data source"):
     data_path = st.text_input("Processed EEG CSV", str(DEFAULT_PATH))
@@ -154,15 +179,37 @@ summary = (
     .agg(mean="mean", sd="std", n="count").reset_index()
 )
 
-cols = st.columns(4)
-cols[0].metric("Participants", filtered.Participante.nunique())
-cols[1].metric("Activities", filtered.Atividade.nunique())
-cols[2].metric("Frequency bands", filtered.Wave.nunique())
-cols[3].metric("Brain region", REGION_LABELS[region])
-st.caption(f"Showing {len(filtered)} observations  ·  {value_label}  ·  Exploratory study")
-overview, profiles, statistics, records = st.tabs(["Overview", "Participant profiles", "Statistics", "Data"])
-
-with overview:
+if page == "Dashboard":
+    expected = (len(selected_participants) * len(activity_order) * len(band_order))
+    observed = len(filtered[["Participante", "Atividade", "Wave"]].drop_duplicates())
+    coverage = min(100, round(100 * observed / expected)) if expected else 0
+    left, right = st.columns([2.1, 1])
+    with left:
+        st.markdown(f"""
+        <div class="research-panel">
+          <div class="panel-label">STUDY COVERAGE</div>
+          <div class="gauge-content">
+            <div class="coverage-ring" style="--coverage:{coverage}%">
+              <div class="ring-inner"><strong>{coverage}%</strong><small>DATA COVERAGE</small></div>
+            </div>
+            <div><h2>EEG study overview</h2>
+              <p>Selected observations across participants, activities and frequency bands.</p>
+              <div class="study-badge">● &nbsp; EXPLORATORY STUDY</div>
+            </div>
+          </div>
+        </div>
+        """, unsafe_allow_html=True)
+    with right:
+        st.markdown('<div class="panel-label">STUDY BREAKDOWN</div>', unsafe_allow_html=True)
+        for label, count, total in [
+            ("Participants", filtered.Participante.nunique(), len(participants)),
+            ("Activities", filtered.Atividade.nunique(), len(available_activities)),
+            ("Frequency bands", filtered.Wave.nunique(), len(available_bands)),
+        ]:
+            st.caption(f"{label} · {count} / {total}")
+            st.progress(count / total if total else 0)
+        st.caption(f"Region · {REGION_LABELS[region]}")
+    st.caption("Coverage is the share of selected participant × activity × band combinations with data.")
     st.subheader("Activity × frequency")
     st.caption(f"Mean {value_label.lower()} in the {REGION_LABELS[region].lower()} region. Hover over a cell for details.")
     heat = summary.pivot(index="Wave", columns="Atividade", values="mean").reindex(
@@ -189,7 +236,7 @@ with overview:
                                       "mean": "Mean", "sd": "SD", "n": "Rows"})
     st.dataframe(display.round(3), hide_index=True, width="stretch")
 
-with profiles:
+if page == "Participant profiles":
     st.subheader("Participant variation")
     st.caption("Each line represents one participant across the selected activities.")
     profile_band = st.selectbox("Profile frequency band", band_order)
@@ -206,7 +253,7 @@ with profiles:
     style_figure(fig)
     st.plotly_chart(fig, width="stretch", theme=None)
 
-with statistics:
+if page == "Statistics":
     st.subheader("Exploratory Friedman test")
     st.caption("Compares matched participants across activities within each band. P-values are unadjusted across bands.")
     if len(activity_order) < 3:
@@ -233,7 +280,43 @@ with statistics:
         st.dataframe(pd.DataFrame(rows).round(4), hide_index=True, width="stretch")
     st.caption("Small samples limit interpretation. A non-significant result does not establish equivalence.")
 
-with records:
+if page == "Research results":
+    st.subheader("Research results")
+    folder = Path(__file__).resolve().parent
+    models_tab, permutation_tab, features_tab = st.tabs(["Models", "Permutation", "Features"])
+    with models_tab:
+        path = folder / "model_comparison.csv"
+        if path.is_file():
+            models = pd.read_csv(path)
+            st.bar_chart(models.set_index("Model")[["Accuracy", "Macro F1"]])
+            st.dataframe(models, hide_index=True)
+        else:
+            st.info("Run train_model.py to generate model_comparison.csv.")
+    with permutation_tab:
+        path = folder / "permutation_results.csv"
+        if path.is_file():
+            scores = pd.read_csv(path)
+            fig = go.Figure(go.Histogram(x=scores["accuracy"], nbinsx=15, marker_color="#29c4a0"))
+            fig.update_layout(xaxis_title="Shuffled accuracy", yaxis_title="Count")
+            style_figure(fig)
+            st.plotly_chart(fig, width="stretch", theme=None)
+        else:
+            st.info("Run permutation_test.py to generate permutation_results.csv.")
+    with features_tab:
+        path = folder / "statistical_results.csv"
+        if path.is_file():
+            stats = pd.read_csv(path).sort_values("P_adjusted")
+            st.metric("Features below adjusted p = 0.05", int((stats.P_adjusted < 0.05).sum()))
+            fig = go.Figure(go.Bar(x=stats.Kendalls_W, y=stats.Feature, orientation="h",
+                                   marker_color="#348251"))
+            fig.update_layout(height=480, xaxis_title="Kendall's W")
+            style_figure(fig)
+            st.plotly_chart(fig, width="stretch", theme=None)
+            st.dataframe(stats, hide_index=True, width="stretch")
+        else:
+            st.info("Run compare_features.py to generate statistical_results.csv.")
+
+if page == "Data":
     st.subheader("Filtered observations")
     st.dataframe(filtered, hide_index=True, width="stretch")
     st.download_button("Download filtered CSV", filtered.to_csv(index=False).encode("utf-8"),
