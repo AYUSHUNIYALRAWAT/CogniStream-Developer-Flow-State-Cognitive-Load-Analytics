@@ -245,3 +245,88 @@ st.caption(
     "verification. These measurements do not establish a validated flow or real-time cognitive-load score. "
     "Study reference: https://doi.org/10.5281/zenodo.21831259"
 )
+# Research Results
+from pathlib import Path
+
+research_dir = Path(__file__).resolve().parent
+
+st.divider()
+st.header("Research Results")
+
+models_tab, permutation_tab, features_tab = st.tabs([
+    "Model Comparison",
+    "Permutation Test",
+    "Feature Statistics",
+])
+
+with models_tab:
+    path = research_dir / "model_comparison.csv"
+
+    if path.exists():
+        models = pd.read_csv(path)
+        st.subheader("Activity Classification")
+
+        st.bar_chart(
+            models.set_index("Model")[["Accuracy", "Macro F1"]]
+        )
+        st.dataframe(models, hide_index=True)
+    else:
+        st.info("Run train_model.py to generate model_comparison.csv.")
+
+with permutation_tab:
+    path = research_dir / "permutation_results.csv"
+
+    if path.exists():
+        permutations = pd.read_csv(path)
+
+        st.subheader("Shuffled Accuracy Distribution")
+        fig = go.Figure(go.Histogram(
+            x=permutations["accuracy"],
+            marker_color="#348251",
+            nbinsx=15,
+        ))
+        fig.update_layout(
+            template="plotly_dark",
+            paper_bgcolor="#17191a",
+            plot_bgcolor="#202422",
+            xaxis_title="Accuracy",
+            yaxis_title="Permutation count",
+        )
+        st.plotly_chart(fig, use_container_width=True)
+    else:
+        st.info("Run permutation_test.py first.")
+
+with features_tab:
+    path = research_dir / "statistical_results.csv"
+
+    if path.exists():
+        stats = pd.read_csv(path).sort_values("P_adjusted")
+
+        col1, col2, col3 = st.columns(3)
+        col1.metric("Features", len(stats))
+        col2.metric("Lowest adjusted p", f"{stats['P_adjusted'].min():.3f}")
+        col3.metric(
+            "Significant features",
+            int((stats["P_adjusted"] < 0.05).sum()),
+        )
+
+        st.subheader("Effect Sizes")
+        fig = go.Figure(go.Bar(
+            x=stats["Feature"],
+            y=stats["Kendalls_W"],
+            marker_color="#348251",
+        ))
+        fig.update_layout(
+            template="plotly_dark",
+            paper_bgcolor="#17191a",
+            plot_bgcolor="#202422",
+            yaxis_title="Kendall's W",
+        )
+        st.plotly_chart(fig, use_container_width=True)
+
+        st.subheader("Statistical Results")
+        st.dataframe(stats, hide_index=True)
+        st.caption("No adjusted p-value below 0.05 was found in the reported study results.")
+    else:
+        st.info("Run compare_features.py first.")
+        
