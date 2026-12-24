@@ -8,6 +8,58 @@ from scipy.stats import friedmanchisquare
 
 st.set_page_config(page_title="CogniStream | EEG Explorer", page_icon="🧠", layout="wide")
 
+st.markdown("""
+<style>
+.stApp { background: #17191a; color: #edf0ed; }
+[data-testid="stMainBlockContainer"] { padding-top: 2.2rem; max-width: 1500px; }
+[data-testid="stSidebar"] { background: #202422; border-right: 1px solid #39433d; }
+[data-testid="stSidebar"] h2 { color: #b7dfbf; }
+.cogni-hero {
+    position: relative; overflow: hidden; padding: 26px 30px;
+    border: 1px solid #35473b; border-left: 4px solid #348251;
+    background: linear-gradient(115deg, #233128 0%, #202422 55%, #2c2025 100%);
+    border-radius: 16px; margin-bottom: 22px;
+}
+.cogni-hero .eyebrow { color: #95cba4; font-size: 0.72rem; font-weight: 700;
+    letter-spacing: 0.16em; text-transform: uppercase; }
+.cogni-hero h1 { color: #f0f5f0; margin: 4px 0; padding: 0; font-size: 2.5rem;
+    line-height: 1.2; letter-spacing: -0.045em; }
+.cogni-hero p { color: #bac9bd; margin: 8px 0 0; font-size: 0.98rem; }
+[data-testid="stMetric"] {
+    background: linear-gradient(145deg, #252d27, #202422);
+    border: 1px solid #35473b; border-top: 3px solid #348251;
+    border-radius: 13px; padding: 16px 18px;
+    box-shadow: 0 5px 16px #00000022;
+}
+[data-testid="stMetricLabel"] { color: #b5c6b8; }
+[data-testid="stMetricValue"] { color: #edf5ee; font-weight: 650; }
+[data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(4) [data-testid="stMetric"] {
+    border-top-color: #bd2443;
+}
+[data-testid="stTabs"] [role="tab"] { padding: 10px 16px; font-weight: 600; }
+[data-testid="stTabs"] [role="tab"][aria-selected="true"] { color: #f1778d; }
+[data-testid="stTabs"] [data-baseweb="tab-highlight"] { background: #bd2443; }
+[data-testid="stExpander"], [data-testid="stDataFrame"] {
+    border: 1px solid #35473b; border-radius: 10px;
+}
+.stDownloadButton button, .stButton button {
+    border: 1px solid #348251; border-radius: 9px; background: #26382c;
+}
+.stDownloadButton button:hover, .stButton button:hover { border-color: #f1778d; color: #f1778d; }
+</style>
+""", unsafe_allow_html=True)
+
+def style_figure(fig):
+    fig.update_layout(
+        template="plotly_dark", paper_bgcolor="#17191a", plot_bgcolor="#202422",
+        font=dict(color="#edf0ed"), colorway=["#48a569", "#df3658", "#85c994",
+        "#f1778d", "#2e7548", "#a31f3a", "#a8b8ad", "#d49caa"],
+    )
+    fig.update_xaxes(gridcolor="#343b36", zerolinecolor="#57645a")
+    fig.update_yaxes(gridcolor="#343b36", zerolinecolor="#57645a")
+
+
+
 ACTIVITY_LABELS = {
     "BL01": "Test automation code comprehension",
     "BL02": "Syntax error identification",
@@ -30,9 +82,13 @@ def load_data(path: str, modified: float) -> pd.DataFrame:
     return pd.read_csv(path, dtype={"Participante": str})
 
 
-st.title("CogniStream")
-st.caption("EEG study explorer  /  Software testing activities")
-st.markdown("Explore regional EEG measurements across tasks, frequency bands and participants.")
+st.markdown("""
+<div class="cogni-hero">
+  <div class="eyebrow">EEG Study Explorer</div>
+  <h1>CogniStream</h1>
+  <p>Regional EEG measurements across tasks, frequency bands and participants.</p>
+</div>
+""", unsafe_allow_html=True)
 
 st.sidebar.header("Study filters")
 with st.sidebar.expander("Data source"):
@@ -115,14 +171,15 @@ with overview:
     values = heat.to_numpy(dtype=float)
     limit = max(float(np.nanmax(np.abs(values))), 1e-9)
     fig = go.Figure(go.Heatmap(
-        z=values, x=activity_order, y=band_order, colorscale="RdBu_r",
+        z=values, x=activity_order, y=band_order, colorscale=[[0, "#bd2443"], [0.5, "#252b27"], [1, "#348251"]],
         zmin=-limit, zmax=limit, zmid=0, colorbar={"title": "Value"},
         texttemplate="%{z:.2f}", hovertemplate="%{y} · %{x}<br>Mean: %{z:.3f}<extra></extra>",
         hoverongaps=False,
     ))
     fig.update_layout(height=340, margin=dict(l=20, r=20, t=15, b=45),
                       xaxis_title="Activity code", yaxis_title="Frequency band")
-    st.plotly_chart(fig, width="stretch")
+    style_figure(fig)
+    st.plotly_chart(fig, width="stretch", theme=None)
     with st.expander("Activity and frequency guide"):
         for code in activity_order:
             st.write(f"**{code}** · {ACTIVITY_LABELS[code]}")
@@ -146,7 +203,8 @@ with profiles:
                         name=f"Participant {participant}", connectgaps=False)
     fig.update_layout(height=420, xaxis_title="Activity", yaxis_title=value_label,
                       margin=dict(l=20, r=20, t=20, b=30))
-    st.plotly_chart(fig, width="stretch")
+    style_figure(fig)
+    st.plotly_chart(fig, width="stretch", theme=None)
 
 with statistics:
     st.subheader("Exploratory Friedman test")
