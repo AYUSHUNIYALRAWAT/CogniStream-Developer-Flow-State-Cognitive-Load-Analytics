@@ -413,3 +413,31 @@ with features_tab:
     else:
         st.info("Run compare_features.py first.")
         
+if page == "Dataset Quality":
+    st.header("Dataset Quality")
+    st.caption("Quality checks for the loaded EEG dataset.")
+
+    regions = ["Frontal", "TempDir", "TempEsq", "Ocipita"]
+
+    missing = int(df[regions].isna().sum().sum())
+    duplicates = int(
+        df.duplicated(["Participante", "Atividade", "Wave"]).sum()
+    )
+
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Participants", df["Participante"].nunique())
+    c2.metric("Observations", len(df))
+    c3.metric("Missing EEG values", missing)
+    c4.metric("Duplicate records", duplicates)
+
+    st.subheader("Completeness by frequency band")
+
+    quality = df.groupby("Wave")[regions].count().sum(axis=1)
+    total = df.groupby("Wave").size() * len(regions)
+    completeness = (quality / total * 100).rename("Completeness (%)")
+
+    st.bar_chart(completeness)
+    st.dataframe(completeness.round(2))
+
+    st.subheader("Missing values by region")
+    st.bar_chart(df[regions].isna().sum())
